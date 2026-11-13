@@ -13,6 +13,7 @@ builder.Services.AddDbContext<AppDbContext>(option=>option.UseSqlite(builder.Con
 
 builder.Services.AddHttpClient<GroqLlmService>();
 builder.Services.AddHttpClient<OpenRouterLlmService>();
+builder.Services.AddHttpClient<IWebSearchService, TavilySearchService>();
 builder.Services.AddScoped<ILlmService, ArenaRouterService>();
 
 

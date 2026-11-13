@@ -30,7 +30,7 @@ public class GroqLlmService: ILlmService
 
       },
       temperature = 0.7,
-      max_completion_tokens = 2500
+      max_completion_tokens = 2000
 
 
 

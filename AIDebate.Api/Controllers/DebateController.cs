@@ -17,9 +17,9 @@ public class DebateController: ControllerBase
   [HttpPost]
   public async Task<IActionResult> Create([FromBody] CreateDebateRequest request)
   {
-    if (string.IsNullOrWhiteSpace(request.Question))
+    if (string.IsNullOrWhiteSpace(request.Question) || request.Question.Length < 10)
     {
-      return BadRequest(new { error = "Question cannot be empty." });
+      return BadRequest(new { error = "Question must be at least 10 characters long to start a debate." });
     }
     var result = await _debateOrchestrator.RunAsync(request.Question);
     return Ok(result);

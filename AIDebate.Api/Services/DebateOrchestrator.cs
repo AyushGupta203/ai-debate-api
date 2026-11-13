@@ -7,16 +7,17 @@ namespace AIDebate.Api.Services;
 
 public class DebateOrchestrator
 {
-    private readonly ILlmService _llm; 
+    private readonly ILlmService _llm;
     private readonly AppDbContext _db;
+    private readonly IWebSearchService _searchService;
 
-    public DebateOrchestrator(ILlmService llm, AppDbContext db)
+    public DebateOrchestrator(ILlmService llm, AppDbContext db, IWebSearchService searchService)
     {
         _llm = llm;
         _db = db;
+        _searchService = searchService;
     }
 
-    // Helper Method: AI ke jawab ko Content aur Summary mein todne ke liye
     private (string content, string summary) ParseResponse(string rawResponse)
     {
         var delimiter = "### SUMMARY ###";
@@ -41,50 +42,86 @@ public class DebateOrchestrator
 
         try
         {
-            // ==========================================
-            // 1 & 2. PRO aur CON (Parallel Execution)
-            // ==========================================
-            var proSystemPrompt = @"You are an expert PRO debater. 
-                Write a strong, detailed argument FOR the motion using real-world facts. 
-                Do NOT hallucinate. 
+            var proSystemPrompt = @"You are an expert PRO debater.
+                Write a strong argument FOR the motion using logical reasoning and real-world facts. 
+                Do NOT hallucinate. Keep your response strictly under 180 words.
                 At the very end of your response, write exactly '### SUMMARY ###' and then provide a 2-3 sentence summary.";
 
             var conSystemPrompt = @"You are an expert CON debater. 
-                Write a strong, detailed argument AGAINST the motion using real-world facts. 
-                Do NOT hallucinate. 
+                Write a strong argument AGAINST the motion using logical reasoning and real-world facts. 
+                Do NOT hallucinate. Keep your response strictly under 180 words.
                 At the very end of your response, write exactly '### SUMMARY ###' and then provide a 2-3 sentence summary.";
 
-            var proTask = _llm.CallAsync("groq/openai/gpt-oss-120b", proSystemPrompt, question);
-            var conTask = _llm.CallAsync("groq/openai/gpt-oss-20b", conSystemPrompt, question);
+            // ==========================================
+            // ROUND 1: OPENINGS (Parallel Execution)
+            // ==========================================
+            var proOpenTask = _llm.CallAsync("groq/openai/gpt-oss-120b", proSystemPrompt, question);
+            var conOpenTask = _llm.CallAsync("groq/openai/gpt-oss-20b", conSystemPrompt, question);
+            var searchTask = _searchService.SearchAsync(question);
 
-            await Task.WhenAll(proTask, conTask);
+            await Task.WhenAll(proOpenTask, conOpenTask, searchTask);
 
-            var proRaw = await proTask;
-            var conRaw = await conTask;
+            var proOpenRaw = await proOpenTask;
+            var conOpenRaw = await conOpenTask;
+            var searchResultsRaw = await searchTask;
 
-            // Parse PRO and CON
-            var (proContent, proSummary) = ParseResponse(proRaw);
-            var (conContent, conSummary) = ParseResponse(conRaw);
+            var (proOpenContent, proOpenSummary) = ParseResponse(proOpenRaw);
+            var (conOpenContent, conOpenSummary) = ParseResponse(conOpenRaw);
 
-            _db.Turns.Add(new Turn { DebateId = debate.Id, Side = "pro", Phase = "opening", Content = proContent, Summary = proSummary });
-            _db.Turns.Add(new Turn { DebateId = debate.Id, Side = "con", Phase = "opening", Content = conContent, Summary = conSummary });
+            _db.Turns.Add(new Turn { DebateId = debate.Id, Side = "pro", Phase = "opening", Content = proOpenContent, Summary = proOpenSummary });
+            _db.Turns.Add(new Turn { DebateId = debate.Id, Side = "con", Phase = "opening", Content = conOpenContent, Summary = conOpenSummary });
             await _db.SaveChangesAsync();
 
             // ==========================================
-            // 3. CRITIC
+            // ROUND 2: REBUTTALS (Cross-Examination)
             // ==========================================
-            var criticSystemPrompt = @"You are an expert Debate Critic. 
-                Analyze both sides and point out logical fallacies or weak evidence. 
-                At the very end of your response, write exactly '### SUMMARY ###' and then provide a 2-3 sentence summary of your critique.";
+            // PRO ko CON ka argument dikhao, aur CON ko PRO ka argument dikhao
+            var proRebuttalUserContent = $@"The motion is: {question}.
+            Your opponent (CON) argued: {conOpenContent}
+            Write a strong rebuttal countering their points. Max 150 words.
+            At the very end, write '### SUMMARY ###' followed by a 2-3 sentence summary.";
+
+            var conRebuttalUserContent = $@"The motion is: {question}.
+            Your opponent (PRO) argued: {proOpenContent}
+            Write a strong rebuttal countering their points. Max 150 words.
+            At the very end, write '### SUMMARY ###' followed by a 2-3 sentence summary.";
+
+            var proRebuttalTask = _llm.CallAsync("groq/openai/gpt-oss-120b", proSystemPrompt, proRebuttalUserContent);
+            var conRebuttalTask = _llm.CallAsync("groq/openai/gpt-oss-20b", conSystemPrompt, conRebuttalUserContent);
+
+            await Task.WhenAll(proRebuttalTask, conRebuttalTask);
+
+            var proRebuttalRaw = await proRebuttalTask;
+            var conRebuttalRaw = await conRebuttalTask;
+
+            var (proRebuttalContent, proRebuttalSummary) = ParseResponse(proRebuttalRaw);
+            var (conRebuttalContent, conRebuttalSummary) = ParseResponse(conRebuttalRaw);
+
+            _db.Turns.Add(new Turn { DebateId = debate.Id, Side = "pro", Phase = "rebuttal", Content = proRebuttalContent, Summary = proRebuttalSummary });
+            _db.Turns.Add(new Turn { DebateId = debate.Id, Side = "con", Phase = "rebuttal", Content = conRebuttalContent, Summary = conRebuttalSummary });
+            await _db.SaveChangesAsync();
+
+            // ==========================================
+            // 3. CRITIC (With Full Debate & Live Data)
+            // ==========================================
+            var criticSystemPrompt = @"You are an expert Debate Critic.
+                Analyze both sides (Openings and Rebuttals) and point out logical fallacies or weak evidence  Max 250 words.
+                I have provided LIVE WEB DATA below. You MUST use this data to fact-check the arguments.
+                At the very end of your response, write exactly '### SUMMARY ###' and then provide a 2-3 sentence summary.";
 
             var criticUserContent = $@"
                 The motion is: {question}.
-                PRO argued: {(proContent.Length > 800 ? proContent.Substring(0, 800) : proContent)}
-                CON argued: {(conContent.Length > 800 ? conContent.Substring(0, 800) : conContent)}";
-
+                
+                PRO Opening: {proOpenContent}
+                CON Opening: {conOpenContent}
+                PRO Rebuttal: {proRebuttalContent}
+                CON Rebuttal: {conRebuttalContent}
+                
+                === LIVE WEB DATA (Use this to verify facts) ===
+                {searchResultsRaw}
+                ===============================================";
+                
             var criticRaw = await _llm.CallAsync("groq/openai/gpt-oss-20b", criticSystemPrompt, criticUserContent);
-
-            // Parse CRITIC
             var (criticContent, criticSummary) = ParseResponse(criticRaw);
 
             _db.Turns.Add(new Turn { DebateId = debate.Id, Side = "critic", Phase = "critique", Content = criticContent, Summary = criticSummary });
@@ -94,34 +131,26 @@ public class DebateOrchestrator
             // 4. DECISION HELPER (Expert Advisor)
             // ==========================================
             var helperSystemPrompt = @"You are an Expert AI Decision Advisor. 
-                Your goal is to help the user make a clear, informed decision about their topic. 
+                Your goal is to help the user make a clear, informed decision. 
+                You have the full debate transcript, the Critic's analysis, and Live Web Data. 
                 
-                You will be provided with arguments from a PRO side, a CON side, and a Critic. 
-                Treat the PRO and CON as brainstorming inputs, and the Critic as a filter for weak logic. 
-                
-                Do NOT just pick a side. Instead, synthesize the information, use your own knowledge to fill in gaps or correct bad arguments, and provide the BEST POSSIBLE ADVICE for the user.
+                Synthesize everything and provide the BEST POSSIBLE ADVICE.
 
                 Return ONLY a valid JSON object with these exact keys:
-                - 'outcome': (string) Your direct recommendation. E.g., 'Go for it', 'Avoid it', 'Proceed with caution', 'It depends on your goals', etc.
-                - 'confidence': (double) A number from 0 to 10 (e.g., 7.5)
-                - 'summary': (string) Write a natural, conversational paragraph (max 5 sentences) following these rules:
-                    1. Give your direct recommendation based on the synthesis of everything.
-                    2. Give your confidence score out of 10.
-                    3. Explain exactly WHY you deducted points (mention if PRO or CON missed a critical point or if the topic is highly subjective).
-                    4. End with a disclaimer that this is an AI helper to clear their thoughts, and they should apply their own judgment before making a final decision.";
+                - 'outcome': (string) Your direct recommendation. E.g., 'Go for it', 'Avoid it', 'Proceed with caution'.
+                - 'confidence': (double) A number from 0 to 10.
+                - 'summary': (string) A natural paragraph (max 5 sentences) with your recommendation, confidence score, why you deducted points, and a disclaimer.";
 
             var helperUserContent = $@"
-                The user's topic/doubt is: {question}.
+                The user's topic: {question}.
                 
-                Here is the raw debate context:
-                PRO argued: {(proContent.Length > 800 ? proContent.Substring(0, 800) : proContent)}
-                CON argued: {(conContent.Length > 800 ? conContent.Substring(0, 800) : conContent)}
-                Critic Analysis: {criticSummary}";
+                PRO Summary: {proOpenSummary} | PRO Rebuttal: {proRebuttalSummary}
+                CON Summary: {conOpenSummary} | CON Rebuttal: {conRebuttalSummary}
+                Critic Analysis: {criticSummary}
+                
+                Live Web Data: {searchResultsRaw}";
 
-            var helperContent = await _llm.CallAsync(
-                "groq/openai/gpt-oss-120b", 
-                helperSystemPrompt, 
-                helperUserContent);
+            var helperContent = await _llm.CallAsync("groq/openai/gpt-oss-120b", helperSystemPrompt, helperUserContent);
 
             var helperDto = JsonSerializer.Deserialize<JudgeResponseDto>(
                 helperContent,
@@ -155,6 +184,7 @@ public class DebateOrchestrator
     private async Task<DebateResponseDto> BuildResponseAsync(Guid debateId)
     {
         var debate = await _db.Debates.FindAsync(debateId);
+        // Yahan OrderBy Phase lagana padega taaki response mein Openings pehle aur Rebuttals baad mein aayein
         var turns = _db.Turns.Where(t => t.DebateId == debateId).OrderBy(t => t.CreatedAt).ToList();
         var verdict = _db.Verdicts.FirstOrDefault(v => v.DebateId == debateId);
 
