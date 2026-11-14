@@ -2,6 +2,8 @@ using AIDebate.Api.Data;
 using AIDebate.Api.Dtos;
 using AIDebate.Api.Models;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using System.Text.RegularExpressions;
 
 namespace AIDebate.Api.Services;
 
@@ -18,6 +20,8 @@ public class DebateOrchestrator
         _searchService = searchService;
     }
 
+    
+
     private (string content, string summary) ParseResponse(string rawResponse)
     {
         var delimiter = "### SUMMARY ###";
@@ -27,6 +31,23 @@ public class DebateOrchestrator
         string summary = parts.Length > 1 ? parts[1].Trim() : "No summary generated.";
 
         return (content, summary);
+    }
+
+    private string ExtractJson(string raw)
+    {
+          var match = Regex.Match(raw, @"```(?:json)?\s*(\{.*?\})\s*```");
+        if (match.Success)
+        {
+            return match.Groups[1].Value.Trim();
+        }
+        var start = raw.IndexOf('{');
+        var end = raw.LastIndexOf('}');
+        if(start>=0 && end>start)
+        {
+            return raw.Substring(start, end - start + 1);
+        }
+        return raw;
+
     }
 
     public async Task<DebateResponseDto> RunAsync(string question)
@@ -152,8 +173,9 @@ public class DebateOrchestrator
 
             var helperContent = await _llm.CallAsync("groq/openai/gpt-oss-120b", helperSystemPrompt, helperUserContent);
 
+            var cleanJson = ExtractJson(helperContent);
             var helperDto = JsonSerializer.Deserialize<JudgeResponseDto>(
-                helperContent,
+                cleanJson,
                 new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
 
             if (helperDto == null)
@@ -184,8 +206,9 @@ public class DebateOrchestrator
     private async Task<DebateResponseDto> BuildResponseAsync(Guid debateId)
     {
         var debate = await _db.Debates.FindAsync(debateId);
-        // Yahan OrderBy Phase lagana padega taaki response mein Openings pehle aur Rebuttals baad mein aayein
-        var turns = _db.Turns.Where(t => t.DebateId == debateId).OrderBy(t => t.CreatedAt).ToList();
+        
+        var turns = await _db.Turns.Where(t => t.DebateId == debateId).OrderBy(t => t.CreatedAt).ToListAsync();
+
         var verdict = _db.Verdicts.FirstOrDefault(v => v.DebateId == debateId);
 
         return new DebateResponseDto
