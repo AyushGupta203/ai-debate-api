@@ -29,8 +29,8 @@ public class GroqLlmService: ILlmService
 
 
       },
-      temperature = 0.7,
-      max_completion_tokens = 2000
+      temperature = 0.6,
+      max_completion_tokens = 1500
 
 
 
@@ -45,7 +45,7 @@ public class GroqLlmService: ILlmService
     if (!response.IsSuccessStatusCode)
     {
       var errorMsg = await response.Content.ReadAsStringAsync();
-      throw new Exception("Error calling Groq API: " + errorMsg);
+     throw new HttpRequestException($"Groq API error {response.StatusCode}: {errorMsg}");
     }
 
       var jsonResponse = await response.Content.ReadAsStringAsync();
@@ -54,7 +54,7 @@ public class GroqLlmService: ILlmService
       using var doc = JsonDocument.Parse(jsonResponse);
       if (!doc.RootElement.TryGetProperty("choices", out var choices))
         {
-            throw new Exception($"Groq API response mein 'choices' nahi mila. Raw Response: {jsonResponse}");
+            throw new Exception($"Groq API response missing 'choices'. Raw Response: {jsonResponse}");
         }
 
      return choices[0]

@@ -1,0 +1,220 @@
+:root {
+    --sk-glyph: #000;
+    --sk-glyph-gray-secondary: #6e6e73;
+    --sk-fill: hsl(0, 6%, 94%);
+    --sk-fill-secondary: #f5f5f7; 
+    --sk-fill-gray-tertiary: #d2d2d7;
+    --sk-fill-blue: #0071e3;
+    
+    --sk-shadow: 0 10px 25px rgba(0, 0, 0, 0.3), 0 4px 10px rgba(0, 0, 0, 0.15); 
+    --sk-shadow-hover: 0 15px 35px rgba(0, 0, 0, 0.4), 0 5px 15px rgba(0, 0, 0, 0.2);
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+     font-family: var(--font-text);
+    font-size: 18px;
+    line-height: 1.47059;
+    letter-spacing: -0.022em;
+    background-color: var(--sk-fill-tertiary);
+    color: var(--sk-glyph-gray);
+    -webkit-font-smoothing: antialiased;
+    font-synthesis: none;
+}
+
+.main-container {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 64px 20px;
+}
+
+/* 1. Intro box */
+.intro-box {
+    width: 100%;
+    max-width: 800px;
+    background-color: var(--sk-fill);
+    border: 1px solid var(--sk-fill-gray-tertiary);
+    border-radius: 60px;
+    padding: 32px 36px;
+    margin-bottom: 40px;
+    box-shadow: var(--sk-shadow);
+    text-align: center;
+    animation: rise 0.6s var(--ease) both;
+}
+.intro-box h2 {
+    font-family: var(--font-display);
+    font-size: clamp(28px, 4.5vw, 40px);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.1;
+    color: var(--sk-glyph-gray);
+}
+.intro-box p {
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 400;
+    line-height: 1.47;
+    color: var(--sk-glyph-gray-secondary);
+    margin-top: 10px;
+}
+
+/* 2. VERTICAL FORM CONTAINER */
+.form-container {
+    width: 100%;
+    max-width: 600px;
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+}
+
+/* Input Rows */
+.input-row {
+    width: 100%;
+    position: relative;
+    display: flex;
+    justify-content: center;
+}
+
+.input-row input {
+    width: 100%;
+    padding: 15px 20px; 
+    font-size: 1rem;
+    background-color: var(--sk-fill);
+    color: var(--sk-glyph);
+    border: 1px solid var(--sk-fill-gray-tertiary);
+    border-radius: 60px;
+    outline: none;
+    transition: all 0.2s ease;
+    box-shadow: var(--sk-shadow); 
+}
+
+.input-row input:focus {
+    border-color: var(--sk-fill-blue);
+    box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.2); 
+}
+
+/* 3. Thought Bubble */
+.thought-bubble {
+    position: absolute;
+    right: -160px;
+    top: 5px;
+    background-color: var(--sk-fill);
+    border: 2px solid var(--sk-glyph);
+    border-radius: 30px;
+    padding: 8px 16px;
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: var(--sk-glyph);
+    white-space: nowrap;
+    box-shadow: var(--sk-shadow);
+    animation: float 3s ease-in-out infinite;
+    z-index: 10;
+}
+
+.thought-bubble::before,
+.thought-bubble::after {
+    content: '';
+    position: absolute;
+    background-color: var(--sk-fill);
+    border: 2px solid var(--sk-glyph);
+    border-radius: 50%;
+}
+
+.thought-bubble::before {
+    width: 12px;
+    height: 12px;
+    bottom: 10px;
+    left: -10px;
+}
+
+.thought-bubble::after {
+    width: 6px;
+    height: 6px;
+    bottom: 5px;
+    left: -20px;
+}
+
+/* 4. Action Area */
+.action-area {
+    width: 100%;
+    display: flex;
+    flex-direction: column; 
+    align-items: center;
+    gap: 15px;
+    margin-top: 10px;
+}
+
+.submit-btn {
+    width: 50%;
+    padding: 14px 20px; 
+    font-size: 1rem;
+    background-color: var(--sk-glyph); 
+    color: var(--sk-fill);             
+    border: none;
+    border-radius: 60px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.2s ease;
+    box-shadow: var(--sk-shadow);
+    text-align: center;
+}
+
+.submit-btn:hover {
+    transform: translateY(-2px); 
+    box-shadow: var(--sk-shadow-hover); 
+}
+
+.submit-btn:disabled {
+    background-color: var(--sk-fill-gray-tertiary);
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
+.toggle-btn {
+    background: transparent;
+    border: none;
+    font-size: 0.9rem;
+    color: var(--sk-glyph-gray-secondary); 
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+.toggle-btn:hover {
+    color: var(--sk-glyph); 
+}
+
+.message-box {
+    width: 100%;
+    text-align: center;
+    font-size: 0.95rem;
+    font-weight: 500;
+    padding: 15px;
+    border-radius: 10px;
+    background-color: var(--sk-fill);
+    border: 1px solid var(--sk-fill-gray-tertiary);
+    box-shadow: var(--sk-shadow);
+    margin-top: 10px;
+}
+
+@keyframes float {
+    0% { transform: translateY(0px); }
+    50% { transform: translateY(-4px); }
+    100% { transform: translateY(0px); }
+}
+
+@media (max-width: 768px) {
+    .thought-bubble {
+        display: none;
+    }
+    .form-container {
+        max-width: 100%;
+    }
+}

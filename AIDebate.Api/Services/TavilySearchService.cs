@@ -56,7 +56,7 @@ public class TavilySearchService : IWebSearchService
             if (count >= 10) break; 
             
             var title = result.GetProperty("title").GetString();
-            var url = result.GetProperty("url").GetString(); // URL nikaala
+            var url = result.GetProperty("url").GetString();
             var snippet = result.GetProperty("content").GetString();
             
             

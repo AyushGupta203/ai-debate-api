@@ -4,6 +4,8 @@ public class DebateResponseDto
     public Guid Id {get; set;}
     public string? Question {get; set;}
     public String? Status {get; set;}
+    
+    public Guid UserId {get; set;}
     public List<TurnDto>? Turns {get; set;}
     public VerdictDto? Verdict {get; set;}
 

@@ -1,34 +1,58 @@
+
 namespace AIDebate.Api.Services;
 
 public class ArenaRouterService : ILlmService
 {
+    private const string GroqPrefix = "groq/";
+    private const string OpenRouterPrefix = "openrouter/";
+
     private readonly GroqLlmService _groq;
     private readonly OpenRouterLlmService _openRouter;
 
-    // Sirf Groq aur OpenRouter ko inject kar rahe hain
-    public ArenaRouterService(GroqLlmService groq, OpenRouterLlmService openRouter)
+    public ArenaRouterService(
+        GroqLlmService groq,
+        OpenRouterLlmService openRouter)
     {
         _groq = groq;
         _openRouter = openRouter;
     }
 
-    public async Task<string> CallAsync(string modelName, string systemPrompt, string userContent)
+    public async Task<string> CallAsync(
+        string modelName,
+        string systemPrompt,
+        string userContent)
     {
-        // 1. Check for Groq
-        if (modelName.StartsWith("groq/"))
+        if (string.IsNullOrWhiteSpace(modelName))
+            throw new ArgumentException("Model name cannot be empty.");
+
+        if (modelName.StartsWith(
+            GroqPrefix,
+            StringComparison.OrdinalIgnoreCase))
         {
-            var actualModel = modelName.Replace("groq/", "");
-            return await _groq.CallAsync(actualModel, systemPrompt, userContent);
-        }
-        
-        // 2. Check for OpenRouter
-        if (modelName.StartsWith("openrouter/"))
-        {
-            var actualModel = modelName.Replace("openrouter/", "");
-            return await _openRouter.CallAsync(actualModel, systemPrompt, userContent);
+            var actualModel = modelName[GroqPrefix.Length..];
+
+            return await _groq.CallAsync(
+                actualModel,
+                systemPrompt,
+                userContent);
         }
 
+        if (modelName.StartsWith(
+            OpenRouterPrefix,
+            StringComparison.OrdinalIgnoreCase))
+        {
+            var actualModel = modelName[OpenRouterPrefix.Length..];
 
-        throw new Exception($"Invalid model name format: {modelName}. Use 'groq/' or 'openrouter/'.");
+            return await _openRouter.CallAsync(
+                actualModel,
+                systemPrompt,
+                userContent);
+        }
+
+        // All unrecognised prefixes (anthropic/, google/, openai/, meta-llama/, etc.) go through OpenRouter.
+        return await _openRouter.CallAsync(
+            modelName,
+            systemPrompt,
+            userContent);
     }
 }

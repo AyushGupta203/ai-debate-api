@@ -1,0 +1,30 @@
+
+# Frontend - backend image mein zaroorat nahi
+frontend/
+
+# Git and IDE
+.git/
+.vs/
+.vscode/
+
+# .NET generated files
+bin/
+obj/
+
+# Local database
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+
+# Secrets and environment files
+.env
+.env.*
+!.env.example
+secrets.json
+appsettings.Development.json
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db
