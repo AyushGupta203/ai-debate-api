@@ -9,7 +9,7 @@ namespace AIDebate.Api.Services;
 public class OpenRouterLlmService : ILlmService
 {
     private const int MaxRetries = 3;
-    private const int MaxOutputTokens = 2500;
+    private const int MaxOutputTokens = 4096;
 
     private readonly HttpClient _http;
     private readonly ILogger<OpenRouterLlmService> _logger;
@@ -151,85 +151,85 @@ using var response = await _http.PostAsync(
             $"OpenRouter failed after {MaxRetries} attempts.");
     }
 
-    private string ExtractContent(string body, string model)
+  private string ExtractContent(string body, string model)
+{
+    using var doc = JsonDocument.Parse(body);
+    var root = doc.RootElement;
+
+    if (root.TryGetProperty("error", out var error) &&
+        error.ValueKind is not JsonValueKind.Null)
     {
-        using var doc = JsonDocument.Parse(body);
-        var root = doc.RootElement;
-
-        if (root.TryGetProperty("error", out var error) &&
-            error.ValueKind is not JsonValueKind.Null)
-        {
-            throw new InvalidOperationException(
-                $"OpenRouter API error: {error}");
-        }
-
-        if (!root.TryGetProperty("output", out var output) ||
-            output.ValueKind != JsonValueKind.Array)
-        {
-            throw new InvalidOperationException(
-                "Invalid OpenRouter response: missing output array.");
-        }
-
-        var result = new StringBuilder();
-
-        foreach (var item in output.EnumerateArray())
-        {
-            if (!item.TryGetProperty("type", out var type) ||
-                type.GetString() != "message")
-            {
-                continue;
-            }
-
-            if (!item.TryGetProperty("content", out var parts) ||
-                parts.ValueKind != JsonValueKind.Array)
-            {
-                continue;
-            }
-
-            foreach (var part in parts.EnumerateArray())
-            {
-                if (part.TryGetProperty("type", out var partType) &&
-                    partType.GetString() == "output_text" &&
-                    part.TryGetProperty("text", out var text) &&
-                    text.ValueKind == JsonValueKind.String)
-                {
-                    result.Append(text.GetString());
-                }
-            }
-        }
-
-        var answer = result.ToString();
-
-        var status = root.TryGetProperty("status", out var statusElement)
-            ? statusElement.GetString()
-            : null;
-
-        if (!string.Equals(status, "completed",
-                StringComparison.OrdinalIgnoreCase))
-        {
-            var reason = root.TryGetProperty(
-                "incomplete_details", out var details)
-                ? details.ToString()
-                : "No additional details";
-
-            throw new InvalidOperationException(
-                $"OpenRouter response was not completed. " +
-                $"Status={status}, Details={reason}");
-        }
-
-        if (string.IsNullOrWhiteSpace(answer))
-        {
-            throw new InvalidOperationException(
-                $"Empty response from OpenRouter. Model={model}");
-        }
-
-        _logger.LogInformation(
-            "OpenRouter success. Model={Model}, Characters={Length}",
-            model,
-            answer.Length);
-
-        return answer;
+        throw new LlmResponseException(
+            $"OpenRouter API error: {error}");
     }
+
+    if (!root.TryGetProperty("output", out var output) ||
+        output.ValueKind != JsonValueKind.Array)
+    {
+        throw new LlmResponseException(
+            "Invalid OpenRouter response: missing output array.");
+    }
+
+    var result = new StringBuilder();
+
+    foreach (var item in output.EnumerateArray())
+    {
+        if (!item.TryGetProperty("type", out var type) ||
+            type.GetString() != "message")
+        {
+            continue;
+        }
+
+        if (!item.TryGetProperty("content", out var parts) ||
+            parts.ValueKind != JsonValueKind.Array)
+        {
+            continue;
+        }
+
+        foreach (var part in parts.EnumerateArray())
+        {
+            if (part.TryGetProperty("type", out var partType) &&
+                partType.GetString() == "output_text" &&
+                part.TryGetProperty("text", out var text) &&
+                text.ValueKind == JsonValueKind.String)
+            {
+                result.Append(text.GetString());
+            }
+        }
+    }
+
+    var answer = result.ToString();
+
+    var status = root.TryGetProperty("status", out var statusElement)
+        ? statusElement.GetString()
+        : null;
+
+    if (!string.Equals(status, "completed",
+            StringComparison.OrdinalIgnoreCase))
+    {
+        var reason = root.TryGetProperty(
+            "incomplete_details", out var details)
+            ? details.ToString()
+            : "No additional details";
+
+        throw new LlmResponseException(
+            $"OpenRouter response was not completed. " +
+            $"Model={model}, Status={status}, Details={reason}");
+    }
+
+    if (string.IsNullOrWhiteSpace(answer))
+    {
+        throw new LlmResponseException(
+            $"Empty response from OpenRouter. Model={model}");
+    }
+
+    _logger.LogInformation(
+        "OpenRouter success. Model={Model}, Characters={Length}",
+        model,
+        answer.Length);
+
+    return answer;
+}
 
     private static bool IsTransient(HttpStatusCode code)
     {

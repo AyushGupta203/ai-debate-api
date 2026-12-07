@@ -44,7 +44,7 @@ function Dashboard({ token, onLogout }) {
   setResult(null);
 
   try {
-    const response = await fetch('http://localhost:5291/api/Debate', {
+    const response = await fetch('https://d164q8ldfp3d0m.cloudfront.net/api/Debate', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -94,7 +94,7 @@ function Dashboard({ token, onLogout }) {
   const pollDebate = (debateId) => {
     const poll = async () => {
       try {
-        const res = await fetch(`http://localhost:5291/api/Debate/${debateId}`, {
+        const res = await fetch(`https://d164q8ldfp3d0m.cloudfront.net/api/Debate/${debateId}`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
 

@@ -105,12 +105,13 @@ builder.Services.AddHttpClient<GroqLlmService>()
 // CORS
 var allowedOrigin = builder.Configuration["Cors:AllowedOrigin"]
     ?? "http://localhost:5173";
+    
 
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowReactApp", policy =>
     {
-        policy.WithOrigins(allowedOrigin)
+        policy.WithOrigins("http://localhost:5173",allowedOrigin)
             .AllowAnyHeader()
             .AllowAnyMethod();
     });

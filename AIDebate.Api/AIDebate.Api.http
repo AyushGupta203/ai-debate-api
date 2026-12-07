@@ -1,4 +1,4 @@
-@AIDebate.Api_HostAddress = http://localhost:5291
+@AIDebate.Api_HostAddress = https://d164q8ldfp3d0m.cloudfront.net
 
 GET {{AIDebate.Api_HostAddress}}/weatherforecast/
 Accept: application/json

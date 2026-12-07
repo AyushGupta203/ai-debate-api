@@ -14,7 +14,7 @@ function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [token, setToken] = useState(null);
 
-  const API_BASE = 'http://localhost:5291/api';
+  const API_BASE = 'https://d164q8ldfp3d0m.cloudfront.net/api';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
